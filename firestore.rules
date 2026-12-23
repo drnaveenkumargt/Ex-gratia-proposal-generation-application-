@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global deny-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMap(data, key, maxKeys) {
+      return !(key in data) || (data[key] is map && data[key].size() <= maxKeys);
+    }
+
+    function isValidProposal(data, userId) {
+      return data.userId == userId &&
+        data.schemeType is string && data.schemeType in ['CATTLE', 'SHEEP_GOAT'] &&
+        data.beneficiaryName is string && data.beneficiaryName.size() >= 1 && data.beneficiaryName.size() <= 150 &&
+        (!('village' in data) || (data.village is string && data.village.size() <= 120)) &&
+        (!('category' in data) || (data.category is string && data.category in ['SC', 'ST', 'GENERAL'])) &&
+        (!('valuationAmount' in data) || (data.valuationAmount is int && data.valuationAmount >= 0 && data.valuationAmount <= 5000000)) &&
+        (!('proposalDate' in data) || (data.proposalDate is string && data.proposalDate.size() <= 40)) &&
+        isValidMap(data, 'officer', 10) &&
+        isValidMap(data, 'beneficiary', 15) &&
+        isValidMap(data, 'bank', 10) &&
+        isValidMap(data, 'incident', 25) &&
+        isValidMap(data, 'flags', 15) &&
+        isValidMap(data, 'postmortem', 15) &&
+        isValidMap(data, 'mediaFlags', 12) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttachment(data, userId, attachmentType) {
+      return data.userId == userId &&
+        data.attachmentType is string &&
+        data.attachmentType == attachmentType &&
+        data.attachmentType in ['before_pm', 'after_pm', 'passbook', 'aadhaar', 'caste_cert', 'fir', 'lab_report'] &&
+        data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png'] &&
+        data.base64Data is string && data.base64Data.size() >= 10 && data.base64Data.size() <= 750000 &&
+        (!('latitude' in data) || ((data.latitude is int || data.latitude is float) && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || ((data.longitude is int || data.longitude is float) && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('capturedAt' in data) || (data.capturedAt is string && data.capturedAt.size() <= 60)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/proposals/{proposalId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(proposalId);
+      allow create: if isOwner(userId) && isValidId(proposalId) &&
+        incoming().keys().hasAll(['userId', 'schemeType', 'beneficiaryName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'schemeType', 'beneficiaryName', 'village', 'category',
+          'valuationAmount', 'proposalDate', 'officer', 'beneficiary', 'bank',
+          'incident', 'flags', 'postmortem', 'mediaFlags', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProposal(incoming(), userId);
+      allow update: if isValidProposal(incoming(), userId) &&
+        isOwner(userId) && isValidId(proposalId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemeType', 'beneficiaryName', 'village', 'category',
+          'valuationAmount', 'proposalDate', 'officer', 'beneficiary', 'bank',
+          'incident', 'flags', 'postmortem', 'mediaFlags', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(proposalId);
+
+      match /attachments/{attachmentType} {
+        allow list: if isOwner(userId) && isValidId(proposalId);
+        allow get: if isOwner(userId) && isValidId(proposalId) && isValidId(attachmentType);
+        allow create: if isOwner(userId) && isValidId(proposalId) && isValidId(attachmentType) &&
+          incoming().keys().hasAll(['userId', 'attachmentType', 'mimeType', 'base64Data', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'attachmentType', 'mimeType', 'base64Data', 'latitude', 'longitude', 'capturedAt', 'createdAt', 'updatedAt']) &&
+          isValidAttachment(incoming(), userId, attachmentType);
+        allow update: if isValidAttachment(incoming(), userId, attachmentType) &&
+          isOwner(userId) && isValidId(proposalId) && isValidId(attachmentType) &&
+          incoming().userId == existing().userId &&
+          incoming().attachmentType == existing().attachmentType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['mimeType', 'base64Data', 'latitude', 'longitude', 'capturedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(proposalId) && isValidId(attachmentType);
+      }
+    }
+  }
+}

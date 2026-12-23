@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Proposal": {
+      "title": "Ex-Gratia Proposal",
+      "description": "Karnataka DAHVS Ex-Gratia claim proposal for Cattle or Sheep/Goat at Veterinary Dispensary, Kundur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "schemeType": { "type": "string", "enum": ["CATTLE", "SHEEP_GOAT"] },
+        "beneficiaryName": { "type": "string" },
+        "village": { "type": "string" },
+        "category": { "type": "string", "enum": ["SC", "ST", "GENERAL"] },
+        "valuationAmount": { "type": "integer" },
+        "proposalDate": { "type": "string" },
+        "officer": { "type": "object" },
+        "beneficiary": { "type": "object" },
+        "bank": { "type": "object" },
+        "incident": { "type": "object" },
+        "flags": { "type": "object" },
+        "postmortem": { "type": "object" },
+        "mediaFlags": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "schemeType", "beneficiaryName", "createdAt", "updatedAt"]
+    },
+    "ProposalAttachment": {
+      "title": "Compressed Proposal Attachment",
+      "description": "Compressed JPEG base64 photo synced to Firestore subcollection under the owning proposal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "attachmentType": { "type": "string", "enum": ["before_pm", "after_pm", "passbook", "aadhaar", "caste_cert", "fir", "lab_report"] },
+        "mimeType": { "type": "string" },
+        "base64Data": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "capturedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "attachmentType", "mimeType", "base64Data", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/Proposal" },
+      "description": "Per-user isolated Ex-Gratia proposals synced from local Room storage."
+    },
+    "/users/{userId}/proposals/{proposalId}/attachments/{attachmentType}": {
+      "schema": { "$ref": "#/entities/ProposalAttachment" },
+      "description": "Compressed GPS-watermarked photos and document scans for a proposal."
+    }
+  }
+}

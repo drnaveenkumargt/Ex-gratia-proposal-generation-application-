@@ -1,0 +1,6 @@
+{
+  "name": "Ex-Gratia",
+  "description": "Offline-ready Karnataka DAHVS Ex-Gratia proposal generator for Cattle and Sheep/Goat at Veterinary Dispensary, Kundur with GPS camera watermarking, bundled Kannada A4 PDFs, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
